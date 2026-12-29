@@ -13,6 +13,18 @@ CONF_BUFFER_MS = "buffer_ms"
 
 IntDacSpeaker = int_dac_speaker_ns.class_("IntDacSpeaker", cg.Component, speaker.Speaker)
 
+def _set_stream_limits(config):
+    audio.set_stream_limits(
+        min_bits_per_sample=16,
+        max_bits_per_sample=16,
+        min_channels=1,
+        max_channels=2,
+        min_sample_rate=16000,
+        max_sample_rate=48000,
+    )(config)
+    return config
+
+
 CONFIG_SCHEMA = cv.All(
     speaker.SPEAKER_SCHEMA.extend(
         {
@@ -23,14 +35,7 @@ CONFIG_SCHEMA = cv.All(
             cv.Optional(CONF_NUM_CHANNELS, default=2): cv.int_range(min=1, max=2),
         }
     ).extend(cv.COMPONENT_SCHEMA),
-    audio.set_stream_limits(
-        min_bits_per_sample=16,
-        max_bits_per_sample=16,
-        min_channels=1,
-        max_channels=2,
-        min_sample_rate=16000,
-        max_sample_rate=48000,
-    ),
+    _set_stream_limits,
 )
 
 
