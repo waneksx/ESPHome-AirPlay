@@ -401,7 +401,7 @@ bool RaopServer::handle_request_(int sock, SocketReader &reader) {
       this->remote_paused_.store(false);
       xSemaphoreGive(this->audio_mutex_);
       this->source_->stream_started();
-      extra += "Audio-Latency: 88200\r\n";
+      extra += "Audio-Latency: 11025\r\n";
     }
   } else if (method == "FLUSH" || method == "PAUSE") {
     if (this->audio_running_.load()) this->reset_audio_(headers["rtp-info"]);
