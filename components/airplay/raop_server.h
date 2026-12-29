@@ -108,7 +108,7 @@ class RaopServer {
   Frame *frames_{nullptr};
   size_t buffer_frames_{512};
   uint32_t session_timeout_ms_{15000};
-  RAMAllocator<Frame> allocator_{RAMAllocator<Frame>::ALLOC_EXTERNAL};
+  RAMAllocator<Frame> allocator_{RAMAllocator<Frame>::ALLOC_INTERNAL};
   bool recording_{false};
   std::atomic<uint32_t> audio_generation_{0};
   bool have_sequence_{false};
