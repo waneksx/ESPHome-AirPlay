@@ -939,6 +939,7 @@ bool RaopServer::play_frame_() {
   }
   int32_t wait = playback_wait_ms(frame.timestamp, this->sync_rtp_, this->sync_ms_, millis(),
                                  this->source_->output_delay_ms());
+  wait = 0;  // nopsram: sender prefetches ~2 s; play each frame on arrival instead of at its RTP timeline
   if (wait > 5) {
     static uint32_t last_log3 = 0;
     if (millis() - last_log3 > 2000) {
