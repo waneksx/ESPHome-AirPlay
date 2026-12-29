@@ -948,7 +948,7 @@ bool RaopServer::play_frame_() {
                unsigned(millis()), unsigned(this->source_->output_delay_ms()), unsigned(this->read_sequence_),
                unsigned(this->latest_sequence_));
     }
-    if (!frame.ready && millis() - this->request_resend_ms_ > 100) {
+    if (!frame.ready && millis() - this->resend_request_ms_ > 100) {
       this->request_resend_(this->read_sequence_, 1);
       this->resend_request_ms_ = millis();
     }
