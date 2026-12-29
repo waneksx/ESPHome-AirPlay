@@ -2,7 +2,10 @@
 
 #ifdef USE_ESP32
 
+#include <cmath>
 #include <cstring>
+
+#include <esp_heap_caps.h>
 
 #include "esphome/core/helpers.h"
 #include "esphome/core/log.h"
@@ -26,7 +29,9 @@ void IntDacSpeaker::setup() {
     return;
   }
   this->state_ = speaker::STATE_STOPPED;
-  ESP_LOGI(TAG, "setup: buffer %u bytes", static_cast<unsigned>(bytes));
+  ESP_LOGI(TAG, "setup: buffer %u bytes, internal free=%u largest=%u", static_cast<unsigned>(bytes),
+           static_cast<unsigned>(heap_caps_get_free_size(MALLOC_CAP_INTERNAL | MALLOC_CAP_8BIT)),
+           static_cast<unsigned>(heap_caps_get_largest_free_block(MALLOC_CAP_INTERNAL | MALLOC_CAP_8BIT)));
 }
 
 void IntDacSpeaker::dump_config() {
@@ -90,7 +95,7 @@ size_t IntDacSpeaker::play(const uint8_t *data, size_t length, TickType_t ticks_
   }
   if (done * 4 != length && millis() - last_short_log_ > 2000) {
     last_short_log_ = millis();
-    ESP_LOGW(TAG, "play accepted %u of %u bytes", static_cast<unsigned>(done * 4), static_cast<unsigned>(length));
+    ESP_LOGD(TAG, "play accepted %u of %u bytes", static_cast<unsigned>(done * 4), static_cast<unsigned>(length));
   }
   return done * 4;
 }
@@ -180,9 +185,16 @@ void IntDacSpeaker::audio_task_() {
     if (this->is_silent_()) {
       std::memset(out, 128, n);
     } else {
-      const float vol = this->volume_;
+      const float vol = this->volume_ / 256.0f;
+      uint32_t rng = this->dither_state_;
       for (size_t i = 0; i < n; i++) {
-        int32_t q = static_cast<int32_t>(static_cast<float>(in[i]) * vol) >> 8;
+        rng = rng * 1664525u + 1013904223u;
+        const float r1 = static_cast<float>(rng >> 8) * (1.0f / 16777216.0f);
+        rng = rng * 1664525u + 1013904223u;
+        const float r2 = static_cast<float>(rng >> 8) * (1.0f / 16777216.0f);
+        // TPDF dither, +-0.5 LSB (LSB = 1/256 of a 16-bit sample)
+        const float dither = (r1 + r2 - 1.0f) * 0.5f;
+        int32_t q = static_cast<int32_t>(std::lrintf(static_cast<float>(in[i]) * vol + dither));
         if (q > 127) {
           q = 127;
         } else if (q < -128) {
@@ -190,6 +202,7 @@ void IntDacSpeaker::audio_task_() {
         }
         out[i] = static_cast<uint8_t>(q + 128);
       }
+      this->dither_state_ = rng;
     }
     size_t loaded = 0;
     dac_continuous_write(this->dac_handle_, out, n, &loaded, 100);

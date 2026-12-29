@@ -43,6 +43,7 @@ class IntDacSpeaker : public Component, public speaker::Speaker {
   volatile bool running_{false};
   uint32_t frames_since_cb_{0};
   uint32_t last_short_log_{0};
+  uint32_t dither_state_{0x12345678u};
 };
 
 }  // namespace esphome::int_dac_speaker
