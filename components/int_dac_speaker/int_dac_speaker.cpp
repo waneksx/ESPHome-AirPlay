@@ -26,6 +26,7 @@ void IntDacSpeaker::setup() {
     return;
   }
   this->state_ = speaker::STATE_STOPPED;
+  ESP_LOGI(TAG, "setup: buffer %u bytes", static_cast<unsigned>(bytes));
 }
 
 void IntDacSpeaker::dump_config() {
@@ -40,6 +41,13 @@ bool IntDacSpeaker::has_buffered_data() const {
 }
 
 size_t IntDacSpeaker::play(const uint8_t *data, size_t length, TickType_t ticks_to_wait) {
+  static uint32_t last_log = 0;
+  const bool log_now = millis() - last_log > 2000;
+  if (log_now) {
+    last_log = millis();
+    ESP_LOGD(TAG, "play: len=%u state=%d failed=%d", static_cast<unsigned>(length), static_cast<int>(this->state_),
+             static_cast<int>(this->is_failed()));
+  }
   if (this->is_failed() || this->stream_buf_ == nullptr) {
     return 0;
   }
@@ -79,6 +87,10 @@ size_t IntDacSpeaker::play(const uint8_t *data, size_t length, TickType_t ticks_
     if (sent < n * 2) {
       break;
     }
+  }
+  if (done * 4 != length && millis() - last_short_log_ > 2000) {
+    last_short_log_ = millis();
+    ESP_LOGW(TAG, "play accepted %u of %u bytes", static_cast<unsigned>(done * 4), static_cast<unsigned>(length));
   }
   return done * 4;
 }
@@ -156,6 +168,7 @@ void IntDacSpeaker::stop() {
 void IntDacSpeaker::audio_task(void *arg) { static_cast<IntDacSpeaker *>(arg)->audio_task_(); }
 
 void IntDacSpeaker::audio_task_() {
+  ESP_LOGI(TAG, "audio task started");
   int16_t in[CHUNK_FRAMES];
   uint8_t out[CHUNK_FRAMES];
   while (this->running_) {
