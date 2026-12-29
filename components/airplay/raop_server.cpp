@@ -882,6 +882,13 @@ bool RaopServer::play_frame_() {
   uint32_t generation = this->audio_generation_.load();
   if (!this->have_sync_ || !this->recording_ || !this->have_sequence_ ||
       sequence_delta(this->latest_sequence_, this->read_sequence_) < 0) {
+    static uint32_t last_log1 = 0;
+    if (millis() - last_log1 > 2000) {
+      last_log1 = millis();
+      ESP_LOGD(TAG, "pf not ready: sync=%d rec=%d seq=%d read=%u latest=%u", int(this->have_sync_),
+               int(this->recording_), int(this->have_sequence_), unsigned(this->read_sequence_),
+               unsigned(this->latest_sequence_));
+    }
     xSemaphoreGive(this->audio_mutex_);
     return false;
   }
@@ -901,6 +908,13 @@ bool RaopServer::play_frame_() {
       }
     }
     if (!found) {
+      static uint32_t last_log2 = 0;
+      if (millis() - last_log2 > 2000) {
+        last_log2 = millis();
+        ESP_LOGD(TAG, "pf no frame: read=%u latest=%u headready=%d headseq=%u flush=%d flush_ts=%u", unsigned(this->read_sequence_),
+                 unsigned(this->latest_sequence_), int(head.ready), unsigned(head.sequence),
+                 int(this->have_flush_timestamp_), unsigned(this->flush_timestamp_));
+      }
       xSemaphoreGive(this->audio_mutex_);
       return false;
     }
@@ -911,6 +925,12 @@ bool RaopServer::play_frame_() {
     frame.timestamp += skipped;
     std::memmove(frame.pcm.data(), frame.pcm.data() + skipped * 4, frame.length);
     if (!frame.length) {
+      static uint32_t last_log4 = 0;
+      if (millis() - last_log4 > 2000) {
+        last_log4 = millis();
+        ESP_LOGD(TAG, "pf flush-skip: read=%u latest=%u flush_ts=%u", unsigned(this->read_sequence_),
+                 unsigned(this->latest_sequence_), unsigned(this->flush_timestamp_));
+      }
       head.ready = false;
       this->read_sequence_++;
       xSemaphoreGive(this->audio_mutex_);
@@ -920,7 +940,15 @@ bool RaopServer::play_frame_() {
   int32_t wait = playback_wait_ms(frame.timestamp, this->sync_rtp_, this->sync_ms_, millis(),
                                  this->source_->output_delay_ms());
   if (wait > 5) {
-    if (!frame.ready && millis() - this->resend_request_ms_ > 100) {
+    static uint32_t last_log3 = 0;
+    if (millis() - last_log3 > 2000) {
+      last_log3 = millis();
+      ESP_LOGD(TAG, "pf waiting: wait=%d ts=%u sync_rtp=%u sync_ms=%u now=%u delay=%u read=%u latest=%u",
+               int(wait), unsigned(frame.timestamp), unsigned(this->sync_rtp_), unsigned(this->sync_ms_),
+               unsigned(millis()), unsigned(this->source_->output_delay_ms()), unsigned(this->read_sequence_),
+               unsigned(this->latest_sequence_));
+    }
+    if (!frame.ready && millis() - this->request_resend_ms_ > 100) {
       this->request_resend_(this->read_sequence_, 1);
       this->resend_request_ms_ = millis();
     }
